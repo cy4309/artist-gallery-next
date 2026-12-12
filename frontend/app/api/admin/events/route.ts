@@ -10,27 +10,45 @@ export async function GET(req: NextRequest) {
   }
 
   const q = req.nextUrl.searchParams.get("q")?.trim().toLowerCase() || "";
-  const data = await postToDataBackend<{
-    ok?: boolean;
-    events?: CanonicalEvent[];
-  }>({ action: GAS_ACTION.LIST_EVENTS });
+  try {
+    const data = await postToDataBackend<{
+      ok?: boolean;
+      events?: CanonicalEvent[];
+      error?: string;
+    }>({ action: GAS_ACTION.LIST_EVENTS });
 
-  let events = data.events || [];
-  if (q) {
-    events = events.filter((e) => {
-      const hay = [e.id, e.title, e.cityName, e.category, e.address]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
+    if (!data.ok) {
+      return NextResponse.json(
+        { error: data.error || "listEvents failed" },
+        { status: 400 },
+      );
+    }
+
+    let events = data.events || [];
+    if (q) {
+      events = events.filter((e) => {
+        const hay = [e.id, e.title, e.cityName, e.category, e.address]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      count: events.length,
+      events: events.slice(0, 200),
     });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: err instanceof Error ? err.message : "listEvents failed",
+      },
+      { status: 502 },
+    );
   }
-
-  return NextResponse.json({
-    ok: true,
-    count: events.length,
-    events: events.slice(0, 200),
-  });
 }
 
 export async function PUT(req: NextRequest) {
