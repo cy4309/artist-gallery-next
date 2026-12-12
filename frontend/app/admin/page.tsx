@@ -345,7 +345,12 @@ export default function AdminPage() {
     const res = await fetch("/api/admin/stats", { cache: "no-store" });
     const data = await res.json();
     if (manageBusy) setBusy("");
-    setBackend(String(data.backend || backend));
+    const backendLabel = String(data.backend || backend || "");
+    const cfHost =
+      typeof data.cfHost === "string" && data.cfHost.trim()
+        ? data.cfHost.trim()
+        : "";
+    setBackend(cfHost ? `${backendLabel} @ ${cfHost}` : backendLabel);
     setStats(data.stats || null);
     setNote(data.note || "");
     if (!res.ok) {

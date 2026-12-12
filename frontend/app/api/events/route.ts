@@ -12,19 +12,28 @@ import {
 } from "@/utils/eventCategories";
 import { buildEventDetailCityPeers } from "@/utils/eventDetailPeers";
 import { CanonicalEvent } from "@/types/event";
+import {
+  getCloudflareDataApiHost,
+  getDataBackend,
+} from "@/services/server/dataBackendClient";
 
 async function loadEvents(): Promise<{
   events: CanonicalEvent[];
   source: "sheet" | "live";
   meta?: Record<string, unknown>;
 }> {
+  let sheetFallbackReason: string | undefined;
+
   try {
     const sheetEvents = filterActiveEvents(await listEventsFromSheet());
     if (sheetEvents.length > 0) {
       return { events: sheetEvents, source: "sheet" };
     }
+    sheetFallbackReason = "sheet empty";
     console.warn("[/api/events] Sheet empty, falling back to live merge");
   } catch (sheetError) {
+    sheetFallbackReason =
+      sheetError instanceof Error ? sheetError.message : String(sheetError);
     console.warn("[/api/events] Sheet failed, falling back to live:", sheetError);
   }
 
@@ -32,7 +41,12 @@ async function loadEvents(): Promise<{
   return {
     events: filterActiveEvents(result.events),
     source: "live",
-    meta: result.meta as unknown as Record<string, unknown>,
+    meta: {
+      ...(result.meta as unknown as Record<string, unknown>),
+      sheetFallbackReason,
+      dataBackend: getDataBackend(),
+      cfHost: getCloudflareDataApiHost() || undefined,
+    },
   };
 }
 
